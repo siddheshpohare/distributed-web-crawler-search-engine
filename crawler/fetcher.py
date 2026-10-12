@@ -22,6 +22,29 @@ USER_AGENT = (
     "Chrome/124.0.0.0 Safari/537.36"
 )
 
+def fetch_page(url: str, timeout: float = DEFAULT_TIMEOUT) -> tuple[int | None, str | None]:
+
+    """
+    Perform a synchronous HTTP GET request and return the status code and HTML body.
+    """
+    headers = {"User-Agent": USER_AGENT}
+    try:
+        response = httpx.get(url, headers=headers, timeout=timeout, follow_redirects=True)
+    except httpx.TimeoutException:
+        print(f"[FETCHER] Timeout fetching {url}")
+        return None, None
+    except httpx.RequestError as exc:
+        print(f"[FETCHER] Network error fetching {url}: {exc}")
+        return None, None
+
+    if response.status_code >= 400:
+        print(f"[FETCHER] HTTP error {response.status_code} for {url}")
+        return response.status_code, None
+    if "html" not in response.headers.get("content-type", "").lower():
+        return response.status_code, None
+    return response.status_code, response.text
+
+
 
 def fetch(url: str, timeout: float = DEFAULT_TIMEOUT) -> str | None:
     """

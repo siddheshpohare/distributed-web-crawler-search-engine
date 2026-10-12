@@ -96,21 +96,22 @@ introduces the first **persistent storage** — PostgreSQL.
 | Before (Phase 1) | After (Phase 2) |
 |---|---|
 | `python main.py` (script) | `uvicorn api.main:app` (always-on server) |
-| `print()` output | PostgreSQL rows via SQLAlchemy |
+| `print()` output | PostgreSQL rows via SQLAlchemy ORM |
 | Hardcoded `SEED_URLS` | `POST /api/v1/crawl` (trigger via HTTP) |
 | No query capability | `GET /api/v1/pages`, `GET /api/v1/pages/{id}` |
-| No status visibility | `GET /api/v1/crawl/status` |
+| No status visibility | `GET /api/v1/crawl/status` reads live stats from the `pages` table |
+| Ad hoc crawl loop | Request-handled crawl launcher with background task execution |
 
 ### Key design decisions
 
 | Decision | Why |
 |---|---|
-| Synchronous crawl in Phase 2 | Understand the crawl → DB pipeline before introducing task queues |
-| PostgreSQL upsert (`ON CONFLICT DO UPDATE`) | Re-crawling a URL updates the row instead of raising a constraint error |
-| `Base.metadata.create_all()` on startup | No manual SQL needed for dev; Alembic replaces this in Phase 3 |
-| `from_attributes=True` on Pydantic schemas | Allows Pydantic to read directly from SQLAlchemy ORM rows |
-| Phase 1 crawler untouched | `fetcher`, `frontier`, `parser` imported as-is — zero coupling |
-| Module-level frontier snapshot for `/status` | Simple in-memory state for Phase 2; Redis replaces it in Phase 3 |
+| Background task for `POST /api/v1/crawl` | Lets the HTTP request return immediately while the crawl continues in the background |
+| SQLAlchemy ORM + `Page` model | Persistence and reads are handled through a typed database model rather than raw SQL strings |
+| `Base.metadata.create_all()` on startup | Keeps local development simple while the app auto-creates tables if they do not exist |
+| `from_attributes=True` on Pydantic schemas | Allows FastAPI to serialize ORM rows directly into API responses |
+| Phase 1 crawler untouched | `fetcher`, `frontier`, `parser`, and the crawl loop remain reusable and independent from the API layer |
+| Status computed from the database | `/crawl/status` reports actual persisted crawl results instead of an in-memory snapshot |
 
 ---
 
@@ -153,6 +154,12 @@ uvicorn api.main:app --reload
 curl -X POST http://127.0.0.1:8000/api/v1/crawl \
   -H "Content-Type: application/json" \
   -d '{"seed_urls": ["https://example.com"], "max_pages": 10}'
+```
+
+Check live crawl stats:
+
+```bash
+curl http://127.0.0.1:8000/api/v1/crawl/status
 ```
 
 ---
@@ -217,10 +224,11 @@ Interactive docs: **http://127.0.0.1:8000/docs**
 
 | Decision | Why |
 |---|---|
-| Synchronous `POST /crawl` | Simplest path to understand crawl → DB pipeline before async task queues |
-| Upsert (`ON CONFLICT DO UPDATE`) | Idempotent writes — re-crawling a URL never raises a DB error |
-| `create_all()` on lifespan startup | Zero-config dev setup; migrations (Alembic) come in Phase 3 |
-| Module-level `_last_frontier` for `/status` | Simple in-process state for Phase 2; Redis replaces it in Phase 3 |
+| Background crawl task | The API responds immediately while the crawler runs in the background |
+| Unique URL persistence in `pages` | Prevents duplicate crawl rows for the same URL and gives a stable source for status + query APIs |
+| `create_all()` on lifespan startup | Auto-creates the database tables for local/dev use without manual schema setup |
+| DB-driven status aggregation | `/api/v1/crawl/status` computes totals and domains from actual stored records instead of an in-memory queue snapshot |
+| Pydantic request validation | `HttpUrl` validation and bounds checks ensure malformed or empty crawl requests are rejected early |
 
 ---
 

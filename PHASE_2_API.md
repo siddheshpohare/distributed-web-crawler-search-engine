@@ -44,7 +44,8 @@ no query capability        →     GET  /search, GET /pages
 │   ├── main.py
 │   ├── fetcher.py
 │   ├── parser.py
-│   └── frontier.py
+│   ├── frontier.py
+|   └── engine.py
 ├── requirements.txt     ← All dependencies (Phase 1 + Phase 2)
 ├── setup_db.sql         ← Manual SQL for DB/table creation
 └── PHASE_2_API.md

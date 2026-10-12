@@ -55,6 +55,15 @@ def _normalize(url: str, base_url: str) -> str | None:
 
     return urlunparse(normalized)
 
+def extract_title(html: str) -> str | None:
+    '''
+    Extract the title from the HTML content.
+    '''
+    soup = BeautifulSoup(html, "html.parser")
+    if soup.title and soup.title.string:
+        return soup.title.string.strip() or None
+    return None
+
 
 def extract_links(html: str, base_url: str) -> list[str]:
     """
