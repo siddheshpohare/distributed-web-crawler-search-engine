@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crawlwise Search</title>
+<style>
+  :root {
+    --bg: #f4f6f9; --surface: #ffffff; --ink: #14213d; --muted: #5d6b82;
+    --line: #d9dfe8; --accent: #2b59c3; --mark: #ffe27a;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1624; --surface: #172033; --ink: #e8edf6; --muted: #93a1b8;
+            --line: #2a3650; --accent: #7ea3ff; --mark: #6b5a12; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 56px 20px 80px; }
+  h1 { font: 600 2.4rem/1.1 Georgia, "Times New Roman", serif; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  form.search { display: flex; gap: 8px; }
+  input[type=search], input[type=text], textarea {
+    width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: var(--ink); font: inherit; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+  button { padding: 0 20px; border: 0; border-radius: 8px; background: var(--accent); color: #fff;
+           font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  @media (prefers-color-scheme: dark) { button { color: #0f1624; } }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--line); padding: 10px 16px; }
+  #meta { margin: 22px 0 6px; color: var(--muted); font-size: .9rem; min-height: 1.4em; }
+  .result { padding: 18px 0; border-top: 1px solid var(--line); }
+  .result a.title { font-size: 1.15rem; font-weight: 600; color: var(--accent); text-decoration: none; }
+  .result a.title:hover { text-decoration: underline; }
+  .url { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; margin: 2px 0 6px; }
+  .snippet { margin: 0; max-width: 68ch; }
+  mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1px; }
+  .empty { padding: 28px 0; border-top: 1px solid var(--line); color: var(--muted); }
+  #pager { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
+  #pager[hidden] { display: none; }
+  details { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details form { display: grid; gap: 10px; margin-top: 14px; }
+  textarea { min-height: 110px; resize: vertical; }
+  #addStatus { color: var(--muted); font-size: .9rem; }
+  @media (max-width: 480px) { h1 { font-size: 1.9rem; } form.search button { padding: 0 14px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Crawlwise</h1>
+  <p class="sub" id="stats">Loading index…</p>
+
+  <form class="search" id="searchForm" role="search">
+    <input type="search" id="q" placeholder="Search crawled pages" aria-label="Search query" autofocus required>
+    <button type="submit">Search</button>
+  </form>
+
+  <div id="meta" aria-live="polite"></div>
+  <div id="results"></div>
+  <div id="pager" hidden>
+    <button class="secondary" id="prev" type="button">Previous</button>
+    <span id="pageInfo"></span>
+    <button class="secondary" id="next" type="button">Next</button>
+  </div>
+
+  <details>
+    <summary>Add a page to the index</summary>
+    <form id="addForm">
+      <input type="text" id="addUrl" placeholder="https://example.com/page" required>
+      <input type="text" id="addTitle" placeholder="Title">
+      <textarea id="addContent" placeholder="Page text" required></textarea>
+      <div><button type="submit">Add page</button> <span id="addStatus"></span></div>
+    </form>
+  </details>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { q: "", page: 1, pageSize: 10, total: 0 };
+
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function highlight(text, query) {
+  const words = query.toLowerCase().match(/[a-z0-9]+/g) || [];
+  let html = esc(text);
+  if (!words.length) return html;
+  const re = new RegExp("(" + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
+  return html.replace(re, "<mark>$1</mark>");
+}
+
+async function loadStats() {
+  try {
+    const s = await (await fetch("/stats")).json();
+    $("stats").textContent = `${s.documents.toLocaleString()} pages indexed · ${s.terms.toLocaleString()} unique terms`;
+  } catch { $("stats").textContent = "Could not reach the search API."; }
+}
+
+async function runSearch() {
+  const { q, page, pageSize } = state;
+  if (!q) return;
+  $("meta").textContent = "Searching…";
+  try {
+    const res = await fetch(`/search?q=${encodeURIComponent(q)}&page=${page}&page_size=${pageSize}`);
+    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    const data = await res.json();
+    state.total = data.total;
+    render(data);
+  } catch (err) {
+    $("meta").textContent = "";
+    $("results").innerHTML = `<div class="empty">Search failed: ${esc(err.message)}. Check that the API is running.</div>`;
+    $("pager").hidden = true;
+  }
+}
+
+function render(data) {
+  $("meta").textContent = `${data.total} result${data.total === 1 ? "" : "s"} in ${data.took_ms} ms`;
+  if (!data.results.length) {
+    $("results").innerHTML = `<div class="empty">No pages match “${esc(data.query)}”. Try fewer or different words, or crawl more pages.</div>`;
+    $("pager").hidden = true;
+    return;
+  }
+  $("results").innerHTML = data.results.map((r) => `
+    <article class="result">
+      <a class="title" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${highlight(r.title, data.query)}</a>
+      <div class="url">${esc(r.url)}</div>
+      <p class="snippet">${highlight(r.snippet, data.query)}</p>
+    </article>`).join("");
+  const pages = Math.ceil(data.total / data.page_size);
+  $("pager").hidden = pages <= 1;
+  $("pageInfo").textContent = `Page ${data.page} of ${pages}`;
+  $("prev").disabled = data.page <= 1;
+  $("next").disabled = data.page >= pages;
+}
+
+$("searchForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  state.q = $("q").value.trim();
+  state.page = 1;
+  runSearch();
+});
+$("prev").addEventListener("click", () => { state.page--; runSearch(); window.scrollTo(0, 0); });
+$("next").addEventListener("click", () => { state.page++; runSearch(); window.scrollTo(0, 0); });
+
+$("addForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("addStatus").textContent = "Adding…";
+  try {
+    const res = await fetch("/documents", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: $("addUrl").value, title: $("addTitle").value, content: $("addContent").value }),
+    });
+    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    $("addStatus").textContent = "Page added.";
+    e.target.reset();
+    loadStats();
+  } catch (err) { $("addStatus").textContent = `Could not add page: ${err.message}`; }
+});
+
+loadStats();
+</script>
+</body>
+</html>
