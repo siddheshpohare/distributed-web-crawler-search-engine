@@ -50,6 +50,8 @@ import heapq
 from collections import defaultdict, deque
 from urllib.parse import urlparse
 
+from crawler.urls import normalize_url
+
 
 def _domain(url: str) -> str:
     """Extract the netloc (hostname) from a URL."""
@@ -146,7 +148,8 @@ class Frontier:
         bool
             True if the URL was newly added, False if it was a duplicate.
         """
-        if url in self._seen:
+        url = normalize_url(url)          # canonical form: same page => same string
+        if url is None or url in self._seen:
             return False
 
         self._seen.add(url)

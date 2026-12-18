@@ -1,15 +1,17 @@
-"""Basic inverted index with TF-IDF ranking.
+"""In-memory inverted index with TF-IDF ranking.
 
-Kept storage-agnostic on purpose: later you can swap the in-memory dicts for
-Redis (cache) or Postgres/Supabase (documents) without touching the API layer.
+PostgreSQL (the `pages` table) is the source of truth. This index is a fast
+derived view: it is rebuilt from the database on startup and updated by the
+crawler as each page is saved. Documents are keyed by the page's database id,
+so search results line up with /api/v1/pages/{id}.
+
+Note: the index lives in one process. Running several uvicorn workers gives
+each its own copy; that is solved later by Redis / OpenSearch (Phases 3-7).
 """
-import json
 import math
-import os
 import re
 import threading
 from collections import Counter
-from pathlib import Path
 
 TOKEN_RE = re.compile(r"[a-z0-9]+")
 STOPWORDS = {
@@ -24,74 +26,55 @@ def tokenize(text: str) -> list[str]:
     return [t for t in TOKEN_RE.findall(text.lower()) if len(t) > 1 and t not in STOPWORDS]
 
 
-def extract_text(html: str) -> tuple[str, str]:
-    """Return (title, visible_text) from raw HTML. Call this from the crawler."""
-    from bs4 import BeautifulSoup
-
-    soup = BeautifulSoup(html, "html.parser")
-    for tag in soup(["script", "style", "noscript", "svg"]):
-        tag.decompose()
-    title = soup.title.get_text(strip=True) if soup.title else ""
-    text = " ".join(soup.get_text(separator=" ").split())
-    return title, text
-
-
 class SearchIndex:
-    def __init__(self, path: str | None = None):
-        self.path = Path(path) if path else None
+    def __init__(self) -> None:
         self._lock = threading.RLock()
-        self._docs: dict[int, dict] = {}            # id -> {url, title, content, length}
-        self._postings: dict[str, dict[int, int]] = {}  # term -> {doc_id: tf}
-        self._url_to_id: dict[str, int] = {}
-        self._next_id = 1
+        self._docs: dict[int, dict] = {}                # id -> {url, title, content, length, terms}
+        self._postings: dict[str, dict[int, int]] = {}  # term -> {doc_id: term frequency}
 
     # ---------- writes ----------
-    def add(self, url: str, title: str, content: str) -> int:
-        """Index a page. Re-indexes in place if the URL was already added."""
+    def add(self, doc_id: int, url: str, title: str, content: str) -> None:
+        """Index a page; replaces the previous version if `doc_id` exists."""
+        counts = Counter(tokenize(content))
+        for term in tokenize(title):
+            counts[term] += TITLE_BOOST
         with self._lock:
-            if url in self._url_to_id:
-                doc_id = self._url_to_id[url]
-                self._remove_postings(doc_id)
-            else:
-                doc_id = self._next_id
-                self._next_id += 1
-                self._url_to_id[url] = doc_id
-
-            counts = Counter(tokenize(content))
-            for term in tokenize(title):
-                counts[term] += TITLE_BOOST
+            self._remove_postings(doc_id)
             for term, tf in counts.items():
                 self._postings.setdefault(term, {})[doc_id] = tf
-
             self._docs[doc_id] = {
                 "url": url,
                 "title": title or url,
                 "content": content,
                 "length": max(sum(counts.values()), 1),
+                "terms": tuple(counts),   # lets us un-index in O(terms of this doc)
             }
-            return doc_id
 
     def remove(self, doc_id: int) -> bool:
         with self._lock:
-            doc = self._docs.pop(doc_id, None)
-            if not doc:
+            if doc_id not in self._docs:
                 return False
             self._remove_postings(doc_id)
-            self._url_to_id.pop(doc["url"], None)
+            del self._docs[doc_id]
             return True
 
     def _remove_postings(self, doc_id: int) -> None:
-        for term in list(self._postings):
-            self._postings[term].pop(doc_id, None)
-            if not self._postings[term]:
-                del self._postings[term]
+        doc = self._docs.get(doc_id)
+        if not doc:
+            return
+        for term in doc["terms"]:
+            postings = self._postings.get(term)
+            if postings is not None:
+                postings.pop(doc_id, None)
+                if not postings:
+                    del self._postings[term]
+
+    def replace_with(self, other: "SearchIndex") -> None:
+        """Atomically swap in the contents of a freshly built index."""
+        with self._lock, other._lock:
+            self._docs, self._postings = other._docs, other._postings
 
     # ---------- reads ----------
-    def get(self, doc_id: int) -> dict | None:
-        with self._lock:
-            doc = self._docs.get(doc_id)
-            return {"id": doc_id, **doc} if doc else None
-
     def search(self, query: str, limit: int = 10, offset: int = 0) -> tuple[int, list[dict]]:
         terms = list(dict.fromkeys(tokenize(query)))  # unique, order kept
         if not terms:
@@ -110,9 +93,8 @@ class SearchIndex:
 
             ranked = sorted(
                 ((s / math.sqrt(self._docs[d]["length"]), d) for d, s in scores.items()),
-                reverse=True,
+                key=lambda pair: (-pair[0], pair[1]),
             )
-            total = len(ranked)
             results = []
             for score, doc_id in ranked[offset: offset + limit]:
                 doc = self._docs[doc_id]
@@ -123,32 +105,11 @@ class SearchIndex:
                     "snippet": make_snippet(doc["content"], terms),
                     "score": round(score, 4),
                 })
-            return total, results
+            return len(ranked), results
 
     def stats(self) -> dict:
         with self._lock:
             return {"documents": len(self._docs), "terms": len(self._postings)}
-
-    # ---------- persistence ----------
-    def save(self) -> None:
-        if not self.path:
-            return
-        with self._lock:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_suffix(".tmp")
-            payload = [
-                {"url": d["url"], "title": d["title"], "content": d["content"]}
-                for d in self._docs.values()
-            ]
-            tmp.write_text(json.dumps(payload), encoding="utf-8")
-            os.replace(tmp, self.path)  # atomic: never leaves a half-written file
-
-    def load(self) -> int:
-        if not self.path or not self.path.exists():
-            return 0
-        for d in json.loads(self.path.read_text(encoding="utf-8")):
-            self.add(d["url"], d["title"], d["content"])
-        return len(self._docs)
 
 
 def make_snippet(content: str, terms: list[str], width: int = 220) -> str:
@@ -159,5 +120,5 @@ def make_snippet(content: str, terms: list[str], width: int = 220) -> str:
     return ("…" if start > 0 else "") + snippet + ("…" if start + width < len(content) else "")
 
 
-# Single shared instance used by the API.
-index = SearchIndex(path="data/index.json")
+# Single shared instance used by the API and the crawler.
+index = SearchIndex()

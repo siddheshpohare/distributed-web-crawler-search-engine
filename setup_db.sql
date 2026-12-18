@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS pages (
     id           SERIAL PRIMARY KEY,
     url          TEXT UNIQUE NOT NULL,
     title        TEXT,
+    content      TEXT,          -- visible page text, indexed for search
     http_status  INTEGER,
     crawl_status TEXT,          -- 'success' | 'failed' | 'skipped'
     crawled_at   TIMESTAMPTZ DEFAULT now()
@@ -29,3 +30,6 @@ CREATE INDEX IF NOT EXISTS idx_pages_crawl_status ON pages (crawl_status);
 
 -- Verify:
 -- SELECT * FROM pages LIMIT 5;
+
+-- Upgrading an existing database (the API also does this automatically on startup):
+-- ALTER TABLE pages ADD COLUMN IF NOT EXISTS content TEXT;

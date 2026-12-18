@@ -16,19 +16,26 @@ Interactive API docs:
 
 Environment variables:
     DATABASE_URL    PostgreSQL connection string.
-                    Default: postgresql://postgres:postgres@localhost:5432/crawlerdb
+                    Default: postgresql+psycopg2://postgres:postgres@localhost:5432/crawlerdb
     SQL_ECHO        Set to "true" to log all SQL to stdout.  Default: false.
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse, RedirectResponse
 
-from api.db.session import engine
+from api.db.migrate import ensure_columns
+from api.db.session import SessionLocal, engine
 from api.db.models import Base  # noqa: F401 — imported so metadata is populated
 from api.routes.health import router as health_router
 from api.routes.crawl import router as crawl_router
 from api.routes.pages import router as pages_router
+from search.router import router as search_router
+from search.service import rebuild_from_db
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
 # ── Lifespan handler ──────────────────────────────────────────────────────────
@@ -39,12 +46,17 @@ async def lifespan(app: FastAPI):
     Application startup / shutdown handler.
 
     On startup:  Create all tables defined in api.db.models if they do not
-                 already exist.  This replaces manual CREATE TABLE SQL for
+                 already exist, add any missing columns, and rebuild the
+                 in-memory search index from the database.  This replaces manual CREATE TABLE SQL for
                  Phase 2 (Alembic migrations come in Phase 3).
     On shutdown: Nothing to do yet (connection pool is cleaned up by SQLAlchemy).
     """
     # CREATE TABLE IF NOT EXISTS for every model that inherits from Base.
     Base.metadata.create_all(bind=engine)
+    ensure_columns(engine)               # adds columns introduced after Phase 2
+    with SessionLocal() as db:           # rebuild the search index from stored page text
+        count = rebuild_from_db(db)
+    print(f"[SEARCH] Indexed {count} page(s) from the database")
     yield
     # Teardown (nothing needed in Phase 2).
 
@@ -66,3 +78,16 @@ app = FastAPI(
 app.include_router(health_router)   # GET /health
 app.include_router(crawl_router)    # POST /api/v1/crawl, GET /api/v1/crawl/status
 app.include_router(pages_router)    # GET /api/v1/pages, GET /api/v1/pages/{id}
+app.include_router(search_router)   # GET /api/v1/search, /api/v1/search/stats, POST .../reindex
+
+
+# ── Search UI ─────────────────────────────────────────────────────────────────
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/ui")
+
+
+@app.get("/ui", include_in_schema=False)
+def ui():
+    return FileResponse(STATIC_DIR / "index.html")

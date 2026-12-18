@@ -21,7 +21,7 @@
   h1 { font: 600 2.4rem/1.1 Georgia, "Times New Roman", serif; margin: 0 0 6px; letter-spacing: -0.02em; }
   .sub { color: var(--muted); margin: 0 0 28px; }
   form.search { display: flex; gap: 8px; }
-  input[type=search], input[type=text], textarea {
+  input[type=search], input[type=text], input[type=url], input[type=number], textarea {
     width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px;
     background: var(--surface); color: var(--ink); font: inherit; }
   input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible {
@@ -44,7 +44,7 @@
   summary { cursor: pointer; font-weight: 600; }
   details form { display: grid; gap: 10px; margin-top: 14px; }
   textarea { min-height: 110px; resize: vertical; }
-  #addStatus { color: var(--muted); font-size: .9rem; }
+  #crawlStatus { color: var(--muted); font-size: .9rem; }
   @media (max-width: 480px) { h1 { font-size: 1.9rem; } form.search button { padding: 0 14px; } }
 </style>
 </head>
@@ -67,12 +67,11 @@
   </div>
 
   <details>
-    <summary>Add a page to the index</summary>
-    <form id="addForm">
-      <input type="text" id="addUrl" placeholder="https://example.com/page" required>
-      <input type="text" id="addTitle" placeholder="Title">
-      <textarea id="addContent" placeholder="Page text" required></textarea>
-      <div><button type="submit">Add page</button> <span id="addStatus"></span></div>
+    <summary>Crawl new pages</summary>
+    <form id="crawlForm">
+      <input type="url" id="seedUrl" placeholder="https://example.com" required>
+      <input type="number" id="maxPages" value="20" min="1" max="500" aria-label="Maximum pages to crawl">
+      <div><button type="submit">Start crawl</button> <span id="crawlStatus"></span></div>
     </form>
   </details>
 </main>
@@ -83,17 +82,26 @@ const state = { q: "", page: 1, pageSize: 10, total: 0 };
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+// Only http(s) links are clickable; anything else (javascript:, data:) becomes "#".
+const safeHref = (u) => (/^https?:\/\//i.test(u) ? u : "#");
+
+// Highlight on the RAW text and escape each piece separately, so a search for
+// "amp" can never cut into an HTML entity such as &amp;.
 function highlight(text, query) {
   const words = query.toLowerCase().match(/[a-z0-9]+/g) || [];
-  let html = esc(text);
-  if (!words.length) return html;
-  const re = new RegExp("(" + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "gi");
-  return html.replace(re, "<mark>$1</mark>");
+  if (!words.length) return esc(text);
+  const re = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi");
+  let out = "", last = 0;
+  for (const m of text.matchAll(re)) {
+    out += esc(text.slice(last, m.index)) + "<mark>" + esc(m[0]) + "</mark>";
+    last = m.index + m[0].length;
+  }
+  return out + esc(text.slice(last));
 }
 
 async function loadStats() {
   try {
-    const s = await (await fetch("/stats")).json();
+    const s = await (await fetch("/api/v1/search/stats")).json();
     $("stats").textContent = `${s.documents.toLocaleString()} pages indexed · ${s.terms.toLocaleString()} unique terms`;
   } catch { $("stats").textContent = "Could not reach the search API."; }
 }
@@ -103,7 +111,7 @@ async function runSearch() {
   if (!q) return;
   $("meta").textContent = "Searching…";
   try {
-    const res = await fetch(`/search?q=${encodeURIComponent(q)}&page=${page}&page_size=${pageSize}`);
+    const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q)}&page=${page}&page_size=${pageSize}`);
     if (!res.ok) throw new Error(`Server returned ${res.status}`);
     const data = await res.json();
     state.total = data.total;
@@ -124,7 +132,7 @@ function render(data) {
   }
   $("results").innerHTML = data.results.map((r) => `
     <article class="result">
-      <a class="title" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${highlight(r.title, data.query)}</a>
+      <a class="title" href="${esc(safeHref(r.url))}" target="_blank" rel="noopener noreferrer">${highlight(r.title, data.query)}</a>
       <div class="url">${esc(r.url)}</div>
       <p class="snippet">${highlight(r.snippet, data.query)}</p>
     </article>`).join("");
@@ -144,20 +152,26 @@ $("searchForm").addEventListener("submit", (e) => {
 $("prev").addEventListener("click", () => { state.page--; runSearch(); window.scrollTo(0, 0); });
 $("next").addEventListener("click", () => { state.page++; runSearch(); window.scrollTo(0, 0); });
 
-$("addForm").addEventListener("submit", async (e) => {
+let poller = null;
+$("crawlForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  $("addStatus").textContent = "Adding…";
+  $("crawlStatus").textContent = "Starting…";
   try {
-    const res = await fetch("/documents", {
+    const res = await fetch("/api/v1/crawl", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: $("addUrl").value, title: $("addTitle").value, content: $("addContent").value }),
+      body: JSON.stringify({ seed_urls: [$("seedUrl").value], max_pages: Number($("maxPages").value) }),
     });
-    if (!res.ok) throw new Error(`Server returned ${res.status}`);
-    $("addStatus").textContent = "Page added.";
-    e.target.reset();
-    loadStats();
-  } catch (err) { $("addStatus").textContent = `Could not add page: ${err.message}`; }
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const detail = typeof body.detail === "string" ? body.detail : "Check the URL and page limit.";
+      throw new Error(detail);
+    }
+    $("crawlStatus").textContent = "Crawl started. The page count above updates as pages are indexed.";
+    clearInterval(poller);
+    let ticks = 0;
+    poller = setInterval(() => { loadStats(); if (++ticks >= 60) clearInterval(poller); }, 3000);
+  } catch (err) { $("crawlStatus").textContent = `Could not start crawl: ${err.message}`; }
 });
 
 loadStats();

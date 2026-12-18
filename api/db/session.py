@@ -18,7 +18,7 @@ The get_db() generator opens a session, yields it to the handler,
 then closes it — even if the handler raises an exception.
 
 Environment variable:
-    DATABASE_URL  e.g. postgresql://user:password@localhost:5432/crawlerdb
+    DATABASE_URL  e.g. postgresql+psycopg2://user:password@localhost:5432/crawlerdb
                   Falls back to a local default for development.
 """
 
@@ -30,12 +30,13 @@ from sqlalchemy.orm import sessionmaker, DeclarativeBase
 # ── Engine ────────────────────────────────────────────────────────────────────
 
 # Read connection string from the environment.
-# For local development: export DATABASE_URL="postgresql://postgres:postgres@localhost:5432/crawlerdb"
+# For local development: export DATABASE_URL="postgresql+psycopg2://postgres:postgres@localhost:5432/crawlerdb"
 DATABASE_URL: str = os.getenv(
     "DATABASE_URL",
-    "postgresql://postgres:postgres@localhost:5432/crawlerdb",
+    "postgresql+psycopg2://postgres:postgres@localhost:5432/crawlerdb",
 )
-
+if DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
 engine = create_engine(
     DATABASE_URL,
     # Echo SQL statements to stdout in debug/dev mode.

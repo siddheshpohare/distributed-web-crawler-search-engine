@@ -117,13 +117,46 @@ introduces the first **persistent storage** — PostgreSQL.
 
 ## Quick Start
 
+### Docker Compose (recommended)
+
+Docker runs the FastAPI application and PostgreSQL together. The PostgreSQL
+password is intentionally kept in a local `.env` file, never in Git.
+
+```powershell
+# 1. Edit .env and set a long password containing only letters and digits.
+#    .env is ignored by Git. .env.example is the safe template committed here.
+
+# 2. Build and start the API plus PostgreSQL.
+docker compose up --build
+```
+
+Open the search UI at **http://localhost:8000/ui** or the API documentation at
+**http://localhost:8000/docs**.
+
+Useful Docker commands:
+
+```powershell
+# Follow API logs
+docker compose logs -f api
+
+# Stop the containers while keeping PostgreSQL data
+docker compose down
+
+# Reset the local database only when its data is not needed
+docker compose down -v
+```
+
+If an existing Docker volume was initialized with the previous password, either
+reset it with `docker compose down -v`, or change the PostgreSQL user password
+inside the running database to match `.env`. Do not commit `.env`.
+
 ### Phase 1 — Run the crawler directly
 
 ```bash
-pip install httpx beautifulsoup4
+pip install -r requirements.txt
 
-cd crawler
-python main.py
+# from the repository root
+python -m crawler.main
 ```
 
 ### Phase 2 — Run the REST API
@@ -137,9 +170,9 @@ psql -U postgres -c "CREATE DATABASE crawlerdb;"
 
 # 3. Set the connection string
 # Windows PowerShell:
-$env:DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD@localhost:5432/crawlerdb"
+$env:DATABASE_URL = "postgresql+psycopg2://postgres:YOUR_PASSWORD@localhost:5432/crawlerdb"
 # macOS/Linux:
-export DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/crawlerdb"
+export DATABASE_URL="postgresql+psycopg2://postgres:YOUR_PASSWORD@localhost:5432/crawlerdb"
 
 # 4. Start the server (tables are auto-created on startup)
 uvicorn api.main:app --reload
@@ -162,6 +195,33 @@ Check live crawl stats:
 curl http://127.0.0.1:8000/api/v1/crawl/status
 ```
 
+#### Search the crawled pages
+
+Crawled page text is stored in PostgreSQL and indexed in memory (TF-IDF).
+The index is rebuilt from the database on startup and updated as pages arrive.
+
+```bash
+curl "http://127.0.0.1:8000/api/v1/search?q=distributed+systems"
+```
+
+Or open the UI at **http://127.0.0.1:8000/ui** — it has a search box and a
+"Crawl new pages" panel.
+
+#### Crawler safety defaults
+
+- Seed URLs and every redirect must resolve to a **public** address (blocks
+  `localhost`, private ranges and the cloud metadata IP). For local testing
+  only: `export ALLOW_PRIVATE_HOSTS=true`.
+- `robots.txt` is honoured, with at least 0.5 s between requests to one domain.
+- Pages are capped at 2 MB and non-HTML responses are not downloaded.
+
+#### Run the tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
 ---
 
 ## Project Structure
@@ -173,17 +233,29 @@ curl http://127.0.0.1:8000/api/v1/crawl/status
 │   ├── schemas.py              ← Pydantic request/response models
 │   ├── db/
 │   │   ├── session.py          ← SQLAlchemy engine + session factory
-│   │   └── models.py           ← ORM models (Page table)
+│   │   ├── models.py           ← ORM models (Page table)
+│   │   └── migrate.py          ← adds columns missing from older databases
 │   └── routes/
 │       ├── health.py           ← GET /health
 │       ├── crawl.py            ← POST /api/v1/crawl, GET /api/v1/crawl/status
 │       └── pages.py            ← GET /api/v1/pages, GET /api/v1/pages/{id}
-├── crawler/                    ← Phase 1: basic crawl loop (unchanged)
-│   ├── main.py                 ← Entry point & crawl loop
-│   ├── fetcher.py              ← HTTP GET via httpx
-│   ├── parser.py               ← Link extraction via BeautifulSoup
+├── crawler/                    ← crawl loop and its building blocks
+│   ├── main.py                 ← Phase 1 script (python -m crawler.main)
+│   ├── engine.py               ← crawl loop used by the API (DB + search index)
+│   ├── fetcher.py              ← safe HTTP GET: SSRF check, size cap, streaming
+│   ├── parser.py               ← one-pass title / text / link extraction
+│   ├── urls.py                 ← URL normalisation + binary-file filter
+│   ├── robots.py               ← robots.txt cache
+│   ├── security.py             ← public-address (SSRF) check
 │   └── frontier.py             ← Virtual-time domain-priority URL frontier
-├── requirements.txt            ← All Phase 1 + Phase 2 dependencies
+├── search/                     ← search over crawled pages
+│   ├── indexer.py              ← in-memory inverted index, TF-IDF ranking
+│   ├── service.py              ← rebuild the index from the database
+│   └── router.py               ← GET /api/v1/search, /stats, POST /reindex
+├── static/index.html           ← search UI (served at /ui)
+├── tests/                      ← pytest suite
+├── requirements.txt            ← runtime dependencies
+├── requirements-dev.txt        ← + pytest
 ├── setup_db.sql                ← Manual SQL for DB/table setup
 ├── PHASE_1_CRAWLER.md          ← Phase 1 journey, design notes & code walkthrough
 ├── PHASE_2_API.md              ← Phase 2 spec: endpoints, schema, build plan
@@ -201,6 +273,10 @@ curl http://127.0.0.1:8000/api/v1/crawl/status
 | `GET` | `/api/v1/crawl/status` | Return stats from the last crawl run |
 | `GET` | `/api/v1/pages` | List all crawled pages (paginated) |
 | `GET` | `/api/v1/pages/{id}` | Get a single page record by ID |
+| `GET` | `/api/v1/search?q=...` | Ranked full-text search (`page`, `page_size`) |
+| `GET` | `/api/v1/search/stats` | Documents and unique terms in the index |
+| `POST` | `/api/v1/search/reindex` | Rebuild the index from the database |
+| `GET` | `/ui` | Search UI |
 
 Interactive docs: **http://127.0.0.1:8000/docs**
 
@@ -232,8 +308,32 @@ Interactive docs: **http://127.0.0.1:8000/docs**
 
 ---
 
+## Project Story and Current Direction
+
+The project started as a small Python crawler that fetched seed URLs, extracted
+links, and queued newly discovered pages. A simple FIFO queue exposed a fairness
+problem: link-rich domains starved other domains. The frontier was redesigned
+around per-domain queues and a min-heap, then strengthened with a virtual-time
+floor so dormant domains cannot return and monopolize crawl turns.
+
+Phase 2 introduced FastAPI, PostgreSQL, typed request/response models, and
+background crawl jobs. The current integration connects that stored crawl data
+to a browser search UI and an in-memory TF-IDF index. Successful pages now save
+their title and visible text in PostgreSQL, enter the search index immediately,
+and rebuild the index from PostgreSQL whenever the API starts.
+
+Recent reliability work adds URL canonicalization, `robots.txt` checks,
+per-domain crawl delays, protection against private-network and metadata URLs,
+safer redirect/non-HTML handling, and tests for the core crawler and index.
+
+The next milestone is Redis: a shared frontier and deduplication layer, durable
+worker jobs outside the API process, caching for frequent search queries, and
+better retry/lease visibility for distributed crawling.
+
+---
+
 ## Documentation
 
-- [`PHASE_1_CRAWLER.md`](./PHASE_1_CRAWLER.md) — Full Phase 1 journey: three iterations, bugs found, fixes applied, concepts covered
-- [`PHASE_2_API.md`](./PHASE_2_API.md) — Phase 2 build record: what was built, design decisions, how to run
-- [`distributed_web_crawler_search_engine_project.md`](./distributed_web_crawler_search_engine_project.md) — Full project specification
+The README is the active project guide: setup, architecture, project story,
+current behavior, and next milestone all live here. The older phase documents
+remain as historical reference and are not part of the current change set.

@@ -9,6 +9,7 @@ Schema:
     id           SERIAL PRIMARY KEY
     url          TEXT UNIQUE NOT NULL
     title        TEXT
+    content      TEXT   -- visible page text (indexed for search)
     http_status  INTEGER
     crawl_status TEXT   -- 'success' | 'failed' | 'skipped'
     crawled_at   TIMESTAMPTZ DEFAULT now()
@@ -61,6 +62,12 @@ class Page(Base):
     url: Mapped[str] = mapped_column(Text, unique=True, nullable=False, index=True)
 
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    content: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+        comment="Visible text of the last successful crawl; source for the search index.",
+    )
 
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
 

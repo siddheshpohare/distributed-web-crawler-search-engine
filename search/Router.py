@@ -1,17 +1,14 @@
 import time
 
-from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from .indexer import index
+from api.db.session import get_db
+from search.indexer import index
+from search.service import rebuild_from_db
 
-router = APIRouter(tags=["search"])
-
-
-class DocumentIn(BaseModel):
-    url: str = Field(..., min_length=1)
-    title: str = ""
-    content: str = Field(..., min_length=1)
+router = APIRouter(prefix="/api/v1/search", tags=["Search"])
 
 
 class SearchResult(BaseModel):
@@ -31,12 +28,13 @@ class SearchResponse(BaseModel):
     results: list[SearchResult]
 
 
-@router.get("/search", response_model=SearchResponse)
+@router.get("", response_model=SearchResponse)
 def search(
     q: str = Query(..., min_length=1, max_length=200, description="Search query"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=50),
 ):
+    """Ranked full-text search over crawled pages."""
     started = time.perf_counter()
     total, results = index.search(q, limit=page_size, offset=(page - 1) * page_size)
     return SearchResponse(
@@ -49,33 +47,13 @@ def search(
     )
 
 
-@router.post("/documents", status_code=201)
-def add_document(doc: DocumentIn):
-    """Manually index a page (useful for testing before wiring the crawler in)."""
-    doc_id = index.add(doc.url, doc.title, doc.content)
-    return {"id": doc_id, **index.stats()}
-
-
-@router.get("/documents/{doc_id}")
-def get_document(doc_id: int):
-    doc = index.get(doc_id)
-    if not doc:
-        raise HTTPException(status_code=404, detail="Document not found")
-    return doc
-
-
-@router.delete("/documents/{doc_id}", status_code=204)
-def delete_document(doc_id: int):
-    if not index.remove(doc_id):
-        raise HTTPException(status_code=404, detail="Document not found")
-
-
 @router.get("/stats")
-def stats():
+def search_stats():
+    """How many pages and unique terms are in the index."""
     return index.stats()
 
 
-@router.post("/index/save")
-def save_index():
-    index.save()
-    return {"saved": True, **index.stats()}
+@router.post("/reindex")
+def reindex(db: Session = Depends(get_db)):
+    """Rebuild the index from the database (e.g. after editing rows by hand)."""
+    return {"reindexed": rebuild_from_db(db)}

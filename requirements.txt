@@ -10,6 +10,6 @@ beautifulsoup4   # HTML parser used by crawler/parser.py
 # Phase 2 dependencies
 fastapi          # Web framework — routing, request validation, OpenAPI docs
 uvicorn[standard]  # ASGI server to run FastAPI
-sqlalchemy       # ORM + SQL toolkit
+sqlalchemy>=2.0,<2.2  # ORM + SQL toolkit (keeps the psycopg2 URL driver compatible)
 psycopg2-binary  # PostgreSQL driver (binary wheel — no system libs needed)
 pydantic         # Request / response validation (bundled with FastAPI, listed for clarity)

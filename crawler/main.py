@@ -18,11 +18,13 @@ Flow:
 
 No database, no Redis, no async — just the core crawl loop so the
 basic mechanism is clear before adding complexity.
+
+Run from the repository root:   python -m crawler.main
 """
 
-from fetcher import fetch
-from frontier import Frontier
-from parser import extract_links
+from crawler.fetcher import fetch_page
+from crawler.frontier import Frontier
+from crawler.parser import extract_links
 
 
 # ── Configuration ────────────────────────────────────────────────────────────
@@ -69,7 +71,7 @@ def crawl(seed_urls: list[str], max_pages: int | None = MAX_PAGES) -> None:
         url = frontier.next()
 
         # ── Step 1: Fetch HTML ────────────────────────────────────────────────
-        html = fetch(url)
+        _status, html = fetch_page(url)
 
         if html is None:
             print(f"\n[SKIP]    {url} — failed to fetch, moving on.")
