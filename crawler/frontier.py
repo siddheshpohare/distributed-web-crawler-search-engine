@@ -42,8 +42,8 @@ How mark_crawled() works:
   Increments the domain's crawl count so it sinks in priority
   relative to less-crawled domains.
 
-In later phases this will be replaced by a Redis-backed queue
-so multiple crawler workers can share the frontier atomically.
+The Redis-backed twin of this class lives in crawler/redis_frontier.py
+(Phase 3); crawler/frontier_factory.py picks one via FRONTIER_BACKEND.
 """
 
 import heapq
@@ -232,6 +232,12 @@ class Frontier:
         return len(self._heap) == 0 and all(
             len(q) == 0 for q in self._domain_queues.values()
         )
+
+    def task_done(self) -> None:
+        """No-op: only the Redis frontier has to track URLs that are in flight."""
+
+    def close(self) -> None:
+        """Nothing to release for the in-memory frontier (RedisFrontier deletes its keys)."""
 
     def seen_count(self) -> int:
         """Return the total number of unique URLs seen so far."""

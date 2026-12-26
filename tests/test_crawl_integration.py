@@ -1,47 +1,9 @@
 """End to end: local site -> POST /api/v1/crawl -> DB -> search."""
-import functools
-import http.server
-import threading
-
-import pytest
 from fastapi.testclient import TestClient
 
 from crawler.fetcher import MAX_BYTES, fetch_page
 from crawler.robots import RobotsCache
 from crawler.security import is_safe_url
-
-
-@pytest.fixture(scope="module")
-def site(tmp_path_factory):
-    root = tmp_path_factory.mktemp("site")
-    (root / "private").mkdir()
-    (root / "index.html").write_text(
-        '<title>Home</title><body>Welcome to distributed systems.'
-        '<a href="/a.html">A</a> <a href="/A.html?utm_source=x">dup</a> <a href="/big.bin">bin</a>'
-        '<a href="/private/x.html">private</a> <a href="/missing">dead</a></body>')
-    (root / "a.html").write_text("<title>Page A</title><body>Raft consensus explained simply</body>")
-    (root / "private" / "x.html").write_text("<title>Secret</title><body>hidden</body>")
-    (root / "robots.txt").write_text("User-agent: *\nDisallow: /private/\n")
-    (root / "big.bin").write_bytes(b"\0" * 3_000_000)
-    (root / "huge.html").write_text("<body>" + "word " * 1_000_000 + "</body>")
-
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(root))
-    handler.log_message = lambda *a, **k: None
-    class QuietServer(http.server.ThreadingHTTPServer):
-        def handle_error(self, request, client_address):      # client hanging up early is expected (size cap)
-            pass
-
-    server = QuietServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_address[1]}"
-    server.shutdown()
-
-
-@pytest.fixture(scope="module")
-def client():
-    from api.main import app
-    with TestClient(app) as c:
-        yield c
 
 
 def test_private_seed_rejected_by_default(client, site, monkeypatch):

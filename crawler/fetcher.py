@@ -44,7 +44,8 @@ def _get(url: str, timeout: float, require_html: bool, max_bytes: int) -> tuple[
 
                     status = response.status_code
                     if status >= 400:
-                        print(f"[FETCHER] HTTP error {status} for {current}")
+                        if require_html:                       # a missing robots.txt is normal, not worth a log line
+                            print(f"[FETCHER] HTTP error {status} for {current}")
                         return status, None
                     if require_html and "html" not in response.headers.get("content-type", "").lower():
                         return status, None        # not HTML: don't download the body

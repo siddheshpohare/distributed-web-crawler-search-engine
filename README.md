@@ -32,7 +32,7 @@ Built in phases — from a simple single-process crawler to a fully distributed,
 |---|---|---|
 | 1 | Basic Crawler (seed → fetch → extract → queue) | ✅ Complete |
 | 2 | REST API (FastAPI + PostgreSQL) | ✅ Complete |
-| 3 | Redis Queue (async producer/consumer) | 🔜 |
+| 3 | Redis Queue — fair frontier in Redis ✅; separate worker process ⏭ Phase 4 | 🟡 In progress |
 | 4 | Distributed Crawling (multiple workers) | 🔜 |
 | 5 | Reliability (retries, backoff, leases) | 🔜 |
 | 6 | Search Engine (inverted index, BM25) | 🔜 |
@@ -115,18 +115,34 @@ introduces the first **persistent storage** — PostgreSQL.
 
 ---
 
+## Phase 3 — Redis frontier (summary)
+
+The Phase 1 virtual-time scheduler now also exists as `RedisFrontier`. Select it
+with `FRONTIER_BACKEND=redis` (Docker Compose does); the default `memory` needs
+no Redis. A parity test proves both produce identical URL order. Details and
+known limits: `PHASE_3_REDIS.md`.
+
+Measured with separate worker processes (`python -m crawler.worker`, benchmark in `benchmarks/`):
+**7.9 → 14.1 → 20.9 pages/sec with 1 → 2 → 4 workers and 0% duplicate fetches**, versus 50% / 75%
+duplicates when workers keep private queues. On the Cranfield test collection the search engine scores
+**P@10 0.226, nDCG@10 0.354** today and **0.237 / 0.376** with Porter stemming
+(`benchmarks/results/`).
+
+---
+
 ## Quick Start
 
 ### Docker Compose (recommended)
 
-Docker runs the FastAPI application and PostgreSQL together. The PostgreSQL
-password is intentionally kept in a local `.env` file, never in Git.
+Docker runs the FastAPI application, PostgreSQL and Redis (the shared URL
+queue). The passwords are intentionally kept in a local `.env` file, never in Git.
 
 ```powershell
-# 1. Edit .env and set a long password containing only letters and digits.
+# 1. Copy .env.example to .env and set POSTGRES_PASSWORD and REDIS_PASSWORD
+#    (long, letters and digits only).
 #    .env is ignored by Git. .env.example is the safe template committed here.
 
-# 2. Build and start the API plus PostgreSQL.
+# 2. Build and start the API, PostgreSQL and Redis.
 docker compose up --build
 ```
 
@@ -247,18 +263,25 @@ pytest
 │   ├── urls.py                 ← URL normalisation + binary-file filter
 │   ├── robots.py               ← robots.txt cache
 │   ├── security.py             ← public-address (SSRF) check
-│   └── frontier.py             ← Virtual-time domain-priority URL frontier
+│   ├── frontier.py             ← Virtual-time domain-priority URL frontier (in memory)
+│   ├── redis_frontier.py       ← the same frontier stored in Redis (Phase 3)
+│   ├── worker.py               ← worker process sharing one Redis frontier
+│   └── frontier_factory.py     ← FRONTIER_BACKEND=memory|redis
 ├── search/                     ← search over crawled pages
 │   ├── indexer.py              ← in-memory inverted index, TF-IDF ranking
 │   ├── service.py              ← rebuild the index from the database
 │   └── router.py               ← GET /api/v1/search, /stats, POST /reindex
 ├── static/index.html           ← search UI (served at /ui)
+├── benchmarks/                 ← crawl throughput + search-quality evaluation (README inside)
 ├── tests/                      ← pytest suite
 ├── requirements.txt            ← runtime dependencies
 ├── requirements-dev.txt        ← + pytest
 ├── setup_db.sql                ← Manual SQL for DB/table setup
 ├── PHASE_1_CRAWLER.md          ← Phase 1 journey, design notes & code walkthrough
 ├── PHASE_2_API.md              ← Phase 2 spec: endpoints, schema, build plan
+├── PHASE_3_REDIS.md            ← Phase 3: Redis frontier design, mapping, limits
+├── compose.yml                 ← api + PostgreSQL + Redis
+├── .env.example                ← template for local passwords (copy to .env)
 └── distributed_web_crawler_search_engine_project.md  ← Full project spec
 ```
 
@@ -326,9 +349,10 @@ Recent reliability work adds URL canonicalization, `robots.txt` checks,
 per-domain crawl delays, protection against private-network and metadata URLs,
 safer redirect/non-HTML handling, and tests for the core crawler and index.
 
-The next milestone is Redis: a shared frontier and deduplication layer, durable
-worker jobs outside the API process, caching for frequent search queries, and
-better retry/lease visibility for distributed crawling.
+Phase 3 moved the fair frontier and URL deduplication into Redis (see
+`PHASE_3_REDIS.md`). The next milestone is running crawler workers as separate
+processes that share that queue, with per-domain politeness stored in Redis,
+then leases/retries so a crashed worker's URLs are not lost.
 
 ---
 

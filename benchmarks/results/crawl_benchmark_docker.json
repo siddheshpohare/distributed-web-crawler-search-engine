@@ -1,0 +1,274 @@
+{
+  "environment": {
+    "cpu_count": 16,
+    "python": "3.12.16",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+    "site": {
+      "domains": 10,
+      "pages_per_domain": 40,
+      "latency_ms": 100
+    },
+    "politeness_delay_s": 0.0
+  },
+  "summary": [
+    {
+      "mode": "shared",
+      "workers": 1,
+      "reps": 3,
+      "pages_per_sec_median": 8.17,
+      "pages_per_sec_min": 8.11,
+      "pages_per_sec_max": 8.23,
+      "elapsed_s_median": 48.95,
+      "duplicate_rate_pct_max": 0.0,
+      "duplicate_fetches_total": 0,
+      "fetches_median": 400,
+      "complete": true
+    },
+    {
+      "mode": "shared",
+      "workers": 2,
+      "reps": 3,
+      "pages_per_sec_median": 16.33,
+      "pages_per_sec_min": 16.25,
+      "pages_per_sec_max": 16.35,
+      "elapsed_s_median": 24.49,
+      "duplicate_rate_pct_max": 0.0,
+      "duplicate_fetches_total": 0,
+      "fetches_median": 400,
+      "complete": true
+    },
+    {
+      "mode": "shared",
+      "workers": 4,
+      "reps": 3,
+      "pages_per_sec_median": 31.62,
+      "pages_per_sec_min": 31.59,
+      "pages_per_sec_max": 31.9,
+      "elapsed_s_median": 12.65,
+      "duplicate_rate_pct_max": 0.0,
+      "duplicate_fetches_total": 0,
+      "fetches_median": 400,
+      "complete": true
+    },
+    {
+      "mode": "independent",
+      "workers": 2,
+      "reps": 1,
+      "pages_per_sec_median": 8.26,
+      "pages_per_sec_min": 8.26,
+      "pages_per_sec_max": 8.26,
+      "elapsed_s_median": 48.4,
+      "duplicate_rate_pct_max": 50.0,
+      "duplicate_fetches_total": 400,
+      "fetches_median": 800,
+      "complete": true
+    },
+    {
+      "mode": "independent",
+      "workers": 4,
+      "reps": 1,
+      "pages_per_sec_median": 7.83,
+      "pages_per_sec_min": 7.83,
+      "pages_per_sec_max": 7.83,
+      "elapsed_s_median": 51.11,
+      "duplicate_rate_pct_max": 75.0,
+      "duplicate_fetches_total": 1200,
+      "fetches_median": 1600,
+      "complete": true
+    }
+  ],
+  "runs": [
+    {
+      "mode": "shared",
+      "workers": 1,
+      "elapsed_s": 48.58,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 8.23,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 10,
+      "pages_per_worker": [
+        400
+      ]
+    },
+    {
+      "mode": "shared",
+      "workers": 1,
+      "elapsed_s": 48.95,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 8.17,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 10,
+      "pages_per_worker": [
+        400
+      ]
+    },
+    {
+      "mode": "shared",
+      "workers": 1,
+      "elapsed_s": 49.31,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 8.11,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 10,
+      "pages_per_worker": [
+        400
+      ]
+    },
+    {
+      "mode": "shared",
+      "workers": 2,
+      "elapsed_s": 24.49,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 16.33,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 20,
+      "pages_per_worker": [
+        201,
+        199
+      ]
+    },
+    {
+      "mode": "shared",
+      "workers": 2,
+      "elapsed_s": 24.47,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 16.35,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 20,
+      "pages_per_worker": [
+        201,
+        199
+      ]
+    },
+    {
+      "mode": "shared",
+      "workers": 2,
+      "elapsed_s": 24.62,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 16.25,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 20,
+      "pages_per_worker": [
+        201,
+        199
+      ]
+    },
+    {
+      "mode": "shared",
+      "workers": 4,
+      "elapsed_s": 12.65,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 31.62,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        101,
+        100,
+        100,
+        99
+      ]
+    },
+    {
+      "mode": "shared",
+      "workers": 4,
+      "elapsed_s": 12.66,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 31.59,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        101,
+        100,
+        100,
+        99
+      ]
+    },
+    {
+      "mode": "shared",
+      "workers": 4,
+      "elapsed_s": 12.54,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 31.9,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        101,
+        100,
+        100,
+        99
+      ]
+    },
+    {
+      "mode": "independent",
+      "workers": 2,
+      "elapsed_s": 48.4,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 8.26,
+      "fetches": 800,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 400,
+      "duplicate_rate_pct": 50.0,
+      "robots_requests": 20,
+      "pages_per_worker": [
+        400,
+        400
+      ]
+    },
+    {
+      "mode": "independent",
+      "workers": 4,
+      "elapsed_s": 51.11,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 7.83,
+      "fetches": 1600,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 1200,
+      "duplicate_rate_pct": 75.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        400,
+        400,
+        400,
+        400
+      ]
+    }
+  ]
+}

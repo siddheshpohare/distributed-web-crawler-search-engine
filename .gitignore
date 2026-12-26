@@ -48,3 +48,6 @@ htmlcov/
 
 # Docker
 *.override.yml
+
+# Benchmarks: downloaded test collections (not redistributed)
+benchmarks/data/

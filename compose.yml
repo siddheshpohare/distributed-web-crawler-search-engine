@@ -13,15 +13,36 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    # --appendonly keeps the queue on disk so a restart does not lose it.
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in your .env file}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}      # only so the healthcheck below can read it
+    ports:
+      - "127.0.0.1:6379:6379"                # localhost only: lets you run pytest / uvicorn on your PC
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     build: .
     ports:
       - "8000:8000"
     environment:
       DATABASE_URL: postgresql+psycopg2://postgres:${POSTGRES_PASSWORD}@db:5432/crawlerdb
+      FRONTIER_BACKEND: redis                # "memory" = old in-process queue, no Redis needed
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
 volumes:
   postgres_data:
+  redis_data:

@@ -1,0 +1,143 @@
+{
+  "crawl": {
+    "workers": 4,
+    "pages_crawled": 1401,
+    "expected_pages": 1401,
+    "crawl_seconds": 36.5
+  },
+  "collection": {
+    "docs": 1400,
+    "queries": 225,
+    "judged_pairs": 1837
+  },
+  "results": {
+    "current engine (TF-IDF, no stemming)": {
+      "P@10": 0.2262,
+      "nDCG@10": 0.3544,
+      "MAP": 0.2901,
+      "queries_with_no_results": 0,
+      "nDCG@10_if_source_doc_counted": 0.4659
+    },
+    "TF-IDF + Porter stemming": {
+      "P@10": 0.2373,
+      "nDCG@10": 0.376,
+      "MAP": 0.317,
+      "queries_with_no_results": 0,
+      "nDCG@10_if_source_doc_counted": 0.4832
+    },
+    "BM25": {
+      "P@10": 0.2293,
+      "nDCG@10": 0.3518,
+      "MAP": 0.2838,
+      "queries_with_no_results": 0,
+      "nDCG@10_if_source_doc_counted": 0.468
+    },
+    "BM25 + Porter stemming": {
+      "P@10": 0.2369,
+      "nDCG@10": 0.3766,
+      "MAP": 0.3115,
+      "queries_with_no_results": 0,
+      "nDCG@10_if_source_doc_counted": 0.487
+    }
+  },
+  "paired_vs_current": {
+    "TF-IDF + Porter stemming": {
+      "mean_diff_nDCG@10": 0.0216,
+      "ci95": [
+        0.0061,
+        0.0383
+      ],
+      "queries_improved": 97,
+      "queries_worse": 72,
+      "queries_tied": 56
+    },
+    "BM25": {
+      "mean_diff_nDCG@10": -0.0026,
+      "ci95": [
+        -0.0192,
+        0.0141
+      ],
+      "queries_improved": 90,
+      "queries_worse": 84,
+      "queries_tied": 51
+    },
+    "BM25 + Porter stemming": {
+      "mean_diff_nDCG@10": 0.0223,
+      "ci95": [
+        0.0006,
+        0.0447
+      ],
+      "queries_improved": 102,
+      "queries_worse": 85,
+      "queries_tied": 38
+    }
+  },
+  "best_variant": "BM25 + Porter stemming",
+  "example_queries": [
+    {
+      "query_no": 1,
+      "text": "what similarity laws must be obeyed when constructing aeroelastic models of heated high sp",
+      "relevant_docs": 28,
+      "current engine (TF-IDF, no stemming)": {
+        "P@10": 0.6,
+        "nDCG@10": 0.51
+      },
+      "BM25 + Porter stemming": {
+        "P@10": 0.3,
+        "nDCG@10": 0.34
+      }
+    },
+    {
+      "query_no": 2,
+      "text": "what are the structural and aeroelastic problems associated with flight of high speed airc",
+      "relevant_docs": 24,
+      "current engine (TF-IDF, no stemming)": {
+        "P@10": 0.3,
+        "nDCG@10": 0.49
+      },
+      "BM25 + Porter stemming": {
+        "P@10": 0.5,
+        "nDCG@10": 0.6
+      }
+    },
+    {
+      "query_no": 3,
+      "text": "what problems of heat conduction in composite slabs have been solved so far .",
+      "relevant_docs": 8,
+      "current engine (TF-IDF, no stemming)": {
+        "P@10": 0.6,
+        "nDCG@10": 0.79
+      },
+      "BM25 + Porter stemming": {
+        "P@10": 0.6,
+        "nDCG@10": 0.75
+      }
+    },
+    {
+      "query_no": 4,
+      "text": "can a criterion be developed to show empirically the validity of flow solutions for chemic",
+      "relevant_docs": 2,
+      "current engine (TF-IDF, no stemming)": {
+        "P@10": 0.2,
+        "nDCG@10": 0.85
+      },
+      "BM25 + Porter stemming": {
+        "P@10": 0.1,
+        "nDCG@10": 0.61
+      }
+    },
+    {
+      "query_no": 5,
+      "text": "what chemical kinetic system is applicable to hypersonic aerodynamic problems .",
+      "relevant_docs": 4,
+      "current engine (TF-IDF, no stemming)": {
+        "P@10": 0.2,
+        "nDCG@10": 0.38
+      },
+      "BM25 + Porter stemming": {
+        "P@10": 0.3,
+        "nDCG@10": 0.78
+      }
+    }
+  ]
+}

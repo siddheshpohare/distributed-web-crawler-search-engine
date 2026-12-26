@@ -2,12 +2,12 @@
 from sqlalchemy.orm import Session
 
 from api.db.models import Page
-from search.indexer import SearchIndex, index
+from search.indexer import index
 
 
 def rebuild_from_db(db: Session) -> int:
     """Index every successfully crawled page that has stored text. Returns the count."""
-    fresh = SearchIndex()
+    fresh = index.new_like()        # keep the live index's scoring / stemming settings
     rows = (
         db.query(Page.id, Page.url, Page.title, Page.content)
         .filter(Page.crawl_status == "success", Page.content.isnot(None))

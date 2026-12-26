@@ -15,6 +15,7 @@ from api.db.models import Page
 from api.db.session import get_db
 from api.schemas import CrawlRequest, CrawlResponse, StatusResponse
 from crawler.engine import run_crawl
+from crawler.frontier_factory import check_backend
 from crawler.security import is_safe_url
 
 router = APIRouter(prefix="/api/v1", tags=["Crawl"])
@@ -23,6 +24,10 @@ router = APIRouter(prefix="/api/v1", tags=["Crawl"])
 @router.post("/crawl", response_model=CrawlResponse)
 def start_crawl(payload: CrawlRequest, background_tasks: BackgroundTasks):
     """Start a new crawl job in the background."""
+    problem = check_backend()
+    if problem:
+        raise HTTPException(status_code=503, detail=f"Crawl queue unavailable: {problem}")
+
     seeds = [str(url) for url in payload.seed_urls]
     rejected = [u for u in seeds if not is_safe_url(u)]
     if rejected:

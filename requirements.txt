@@ -1,4 +1,4 @@
-# requirements.txt — Phase 2 Dependencies
+# requirements.txt — Phase 1-3 Dependencies
 #
 # Install all dependencies:
 #   pip install -r requirements.txt
@@ -13,3 +13,6 @@ uvicorn[standard]  # ASGI server to run FastAPI
 sqlalchemy>=2.0,<2.2  # ORM + SQL toolkit (keeps the psycopg2 URL driver compatible)
 psycopg2-binary  # PostgreSQL driver (binary wheel — no system libs needed)
 pydantic         # Request / response validation (bundled with FastAPI, listed for clarity)
+
+# Phase 3 dependencies
+redis>=5.0,<9    # Redis client used by crawler/redis_frontier.py (the shared URL queue)

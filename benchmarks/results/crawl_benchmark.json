@@ -1,0 +1,501 @@
+{
+  "environment": {
+    "cpu_count": 1,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "site": {
+      "domains": 10,
+      "pages_per_domain": 40,
+      "latency_ms": 100
+    },
+    "politeness_delay_s": 0.0
+  },
+  "summary": {
+    "100ms/40pp/independent/2w": {
+      "reps": 1,
+      "median": 6.81,
+      "min": 6.81,
+      "max": 6.81,
+      "dup_pct": 50.0,
+      "fetches": 800,
+      "stored": 400,
+      "expected": 400,
+      "elapsed": 58.76
+    },
+    "100ms/40pp/independent/4w": {
+      "reps": 1,
+      "median": 5.53,
+      "min": 5.53,
+      "max": 5.53,
+      "dup_pct": 75.0,
+      "fetches": 1600,
+      "stored": 400,
+      "expected": 400,
+      "elapsed": 72.27
+    },
+    "100ms/40pp/shared/1w": {
+      "reps": 3,
+      "median": 7.89,
+      "min": 7.81,
+      "max": 7.94,
+      "dup_pct": 0.0,
+      "fetches": 400,
+      "stored": 400,
+      "expected": 400,
+      "elapsed": 50.72
+    },
+    "100ms/40pp/shared/2w": {
+      "reps": 3,
+      "median": 14.05,
+      "min": 13.34,
+      "max": 16.19,
+      "dup_pct": 0.0,
+      "fetches": 400,
+      "stored": 400,
+      "expected": 400,
+      "elapsed": 28.47
+    },
+    "100ms/40pp/shared/4w": {
+      "reps": 5,
+      "median": 20.89,
+      "min": 20.2,
+      "max": 22.06,
+      "dup_pct": 0.0,
+      "fetches": 400,
+      "stored": 400,
+      "expected": 400,
+      "elapsed": 19.15
+    },
+    "100ms/40pp/shared/8w": {
+      "reps": 2,
+      "median": 28.18,
+      "min": 27.77,
+      "max": 28.59,
+      "dup_pct": 0.0,
+      "fetches": 400,
+      "stored": 400,
+      "expected": 400,
+      "elapsed": 14.195
+    },
+    "300.0ms/20pp/shared/1w": {
+      "reps": 1,
+      "median": 3.07,
+      "min": 3.07,
+      "max": 3.07,
+      "dup_pct": 0.0,
+      "fetches": 200,
+      "stored": 200,
+      "expected": 200,
+      "elapsed": 65.14
+    },
+    "300.0ms/20pp/shared/4w": {
+      "reps": 1,
+      "median": 10.17,
+      "min": 10.17,
+      "max": 10.17,
+      "dup_pct": 0.0,
+      "fetches": 200,
+      "stored": 200,
+      "expected": 200,
+      "elapsed": 19.67
+    }
+  },
+  "runs": [
+    {
+      "mode": "independent",
+      "workers": 2,
+      "elapsed_s": 58.76,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 6.81,
+      "fetches": 800,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 400,
+      "duplicate_rate_pct": 50.0,
+      "robots_requests": 20,
+      "pages_per_worker": [
+        400,
+        400
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "independent",
+      "workers": 4,
+      "elapsed_s": 72.27,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 5.53,
+      "fetches": 1600,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 1200,
+      "duplicate_rate_pct": 75.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        400,
+        400,
+        400,
+        400
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 1,
+      "elapsed_s": 65.14,
+      "pages_stored": 200,
+      "pages_expected": 200,
+      "pages_per_sec": 3.07,
+      "fetches": 200,
+      "unique_urls_fetched": 200,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 10,
+      "pages_per_worker": [
+        200
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 20,
+        "latency_ms": 300.0
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 4,
+      "elapsed_s": 19.67,
+      "pages_stored": 200,
+      "pages_expected": 200,
+      "pages_per_sec": 10.17,
+      "fetches": 200,
+      "unique_urls_fetched": 200,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        51,
+        50,
+        50,
+        49
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 20,
+        "latency_ms": 300.0
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 4,
+      "elapsed_s": 18.75,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 21.33,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        102,
+        100,
+        99,
+        99
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 4,
+      "elapsed_s": 19.8,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 20.2,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        102,
+        100,
+        99,
+        99
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 8,
+      "elapsed_s": 13.99,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 28.59,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 79,
+      "pages_per_worker": [
+        53,
+        51,
+        50,
+        50,
+        49,
+        49,
+        49,
+        49
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 8,
+      "elapsed_s": 14.4,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 27.77,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 80,
+      "pages_per_worker": [
+        52,
+        51,
+        50,
+        50,
+        50,
+        49,
+        49,
+        49
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 1,
+      "elapsed_s": 51.24,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 7.81,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 10,
+      "pages_per_worker": [
+        400
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 1,
+      "elapsed_s": 50.72,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 7.89,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 10,
+      "pages_per_worker": [
+        400
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 1,
+      "elapsed_s": 50.4,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 7.94,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 10,
+      "pages_per_worker": [
+        400
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 2,
+      "elapsed_s": 24.7,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 16.19,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 20,
+      "pages_per_worker": [
+        201,
+        199
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 2,
+      "elapsed_s": 28.47,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 14.05,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 20,
+      "pages_per_worker": [
+        201,
+        199
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 2,
+      "elapsed_s": 29.98,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 13.34,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 20,
+      "pages_per_worker": [
+        201,
+        199
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 4,
+      "elapsed_s": 19.38,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 20.64,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        103,
+        99,
+        99,
+        99
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 4,
+      "elapsed_s": 19.15,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 20.89,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        102,
+        100,
+        99,
+        99
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    },
+    {
+      "mode": "shared",
+      "workers": 4,
+      "elapsed_s": 18.14,
+      "pages_stored": 400,
+      "pages_expected": 400,
+      "pages_per_sec": 22.06,
+      "fetches": 400,
+      "unique_urls_fetched": 400,
+      "duplicate_fetches": 0,
+      "duplicate_rate_pct": 0.0,
+      "robots_requests": 40,
+      "pages_per_worker": [
+        102,
+        100,
+        99,
+        99
+      ],
+      "site": {
+        "domains": 10,
+        "pages_per_domain": 40,
+        "latency_ms": 100
+      }
+    }
+  ]
+}
